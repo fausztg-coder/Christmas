@@ -42,6 +42,7 @@ Lefedett esetek: T-01–T-08, T-10–T-12, T-16, T-19 (húzó algoritmus, linkek
 | `js/model.js` | résztvevők, párok, kizárások, ellenőrzések (tiszta, tesztelt) |
 | `js/storage.js` | localStorage, JSON export/import és validálás |
 | `js/texts.js` | az összes felületi szöveg magyarul |
+| `js/share.js` | megosztási linkek (WhatsApp, Viber, Messenger, e-mail, Google Naptár) |
 | `js/ui.js`, `js/art.js` | DOM-segédek, párbeszédablakok, kézzel rajzolt SVG-k |
 | `sw.js` | opcionális offline gyorsítótár (előbb hálózat, utána cache) |
 | `assets/`, `fonts/` | SVG-k, saját hosztolású betűtípusok (OFL: Playfair Display, Great Vibes, Nunito) |

@@ -6,6 +6,7 @@ import * as M from './model.js';
 import * as S from './storage.js';
 import * as L from './link.js';
 import { DrawError, shuffle } from './draw.js';
+import { shareTargets } from './share.js';
 import { icon, svgEl, giftSvg, sackSvg, baubleSvg, sparkSvg } from './art.js';
 import {
   h, announce, toast, focusKey, openDialog, confirmDialog, alertDialog, copyText, downloadText,
@@ -857,7 +858,7 @@ function viewLinks() {
         h('button', {
           type: 'button', class: 'btn btn-secondary btn-small', fk: `share-${p.id}`,
           'aria-label': T.links.shareVia(p.name), 'aria-expanded': ui.shareOpen === p.id ? 'true' : null,
-          onclick: () => shareLink(p, url),
+          onclick: () => shareLink(p),
         }, icon('share'), T.btn.share),
         h(
           'label',
@@ -874,18 +875,7 @@ function viewLinks() {
         )
       )
     );
-    if (ui.shareOpen === p.id) {
-      const text = T.links.shareText(p.name, state.event.name, d.id, url);
-      li.append(
-        h(
-          'div',
-          { class: 'share-menu' },
-          h('a', { class: 'btn btn-secondary btn-small', href: `https://wa.me/?text=${encodeURIComponent(text)}`, target: '_blank', rel: 'noopener noreferrer' }, icon('chat'), T.links.whatsapp),
-          h('a', { class: 'btn btn-secondary btn-small', href: `mailto:?subject=${encodeURIComponent(T.links.shareSubject(state.event.name))}&body=${encodeURIComponent(text)}` }, icon('mail'), T.links.email),
-          h('button', { type: 'button', class: 'btn btn-secondary btn-small', onclick: () => copyLink(p, url) }, icon('copy'), T.links.copyShort)
-        )
-      );
-    }
+    if (ui.shareOpen === p.id) li.append(shareMenu(p, url));
     if (ui.copyFail === p.id) {
       li.append(
         h(
@@ -975,17 +965,58 @@ async function copyLink(p, url) {
   }, 2000);
 }
 
-async function shareLink(p, url) {
-  const text = T.links.shareText(p.name, state.event.name, state.draw.id, url);
-  const touch = window.matchMedia('(pointer: coarse)').matches;
-  if (touch && navigator.share) {
-    try {
-      await navigator.share({ title: T.links.shareSubject(state.event.name), text });
-      return;
-    } catch (err) {
-      if (err && err.name === 'AbortError') return;
-    }
+const isTouch = () => window.matchMedia('(pointer: coarse)').matches;
+
+function shareTexts(p, url) {
+  const e = state.event;
+  const text = T.links.shareText(p.name, e.name, state.draw.id, url);
+  return {
+    text,
+    targets: shareTargets({
+      text,
+      url,
+      subject: T.links.shareSubject(e.name),
+      date: e.date,
+      title: T.links.calendarTitle(M.normName(e.name)),
+    }),
+  };
+}
+
+function shareMenu(p, url) {
+  const { text, targets } = shareTexts(p, url);
+  const ext = { target: '_blank', rel: 'noopener noreferrer' };
+  const link = (cls, href, ic, label, extra = {}) =>
+    h('a', { class: 'btn btn-secondary btn-small', href, ...extra }, icon(ic), label);
+  const items = [];
+  if (navigator.share) {
+    items.push(
+      h('button', {
+        type: 'button', class: 'btn btn-secondary btn-small',
+        onclick: async () => {
+          try { await navigator.share({ title: T.links.shareSubject(state.event.name), text }); } catch { /* cancelled */ }
+        },
+      }, icon('share'), T.links.system)
+    );
   }
+  items.push(
+    link('', targets.whatsapp, 'chat', T.links.whatsapp, ext),
+    link('', targets.viber, 'chat', T.links.viber),
+    isTouch()
+      ? link('', targets.messenger, 'chat', T.links.messenger)
+      : h('a', {
+          class: 'btn btn-secondary btn-small', href: targets.messengerWeb, ...ext,
+          onclick: async () => { if (await copyText(url)) toast(T.links.messengerDesktop, 5000); },
+        }, icon('chat'), T.links.messenger),
+    link('', targets.email, 'mail', T.links.email),
+    targets.calendar ? link('', targets.calendar, 'calendar', T.links.calendar, ext) : null,
+    h('button', { type: 'button', class: 'btn btn-secondary btn-small', onclick: () => copyLink(p, url) }, icon('copy'), T.links.copyShort)
+  );
+  const menu = h('div', { class: 'share-menu', role: 'group', 'aria-label': T.links.shareVia(p.name) }, items);
+  if (!targets.calendar) menu.append(h('p', { class: 'hint', style: 'flex-basis:100%;margin:0' }, T.links.calendarNeedsDate));
+  return menu;
+}
+
+function shareLink(p) {
   ui.shareOpen = ui.shareOpen === p.id ? null : p.id;
   commit({ focus: `share-${p.id}` });
 }

@@ -183,6 +183,13 @@ export const T = {
     copyFailed: 'A másolás nem sikerült. Jelöld ki és másold ki a linket kézzel:',
     shareVia: (name) => `${name} linkjének megosztása`,
     whatsapp: 'WhatsApp',
+    viber: 'Viber',
+    messenger: 'Messenger',
+    calendar: 'Google Naptár',
+    system: 'Más alkalmazás…',
+    messengerDesktop: 'A link a vágólapra került. Illeszd be a Messengerben.',
+    calendarTitle: (event) => `Ajándékátadás: ${event}`,
+    calendarNeedsDate: 'Naptárbejegyzéshez add meg az átadás dátumát az Alapok lépésben.',
     email: 'E-mail',
     copyShort: 'Másolás',
     shareText: (name, event, id, url) =>

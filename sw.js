@@ -2,7 +2,7 @@
 const CACHE = 'ajandekhuzo-v1';
 const FILES = [
   './', 'index.html', 'css/style.css',
-  'js/app.js', 'js/draw.js', 'js/link.js', 'js/model.js', 'js/storage.js', 'js/texts.js', 'js/ui.js', 'js/art.js',
+  'js/app.js', 'js/draw.js', 'js/link.js', 'js/model.js', 'js/storage.js', 'js/share.js', 'js/texts.js', 'js/ui.js', 'js/art.js',
   'assets/favicon.svg', 'assets/garland-tile.svg', 'assets/star.svg',
   'fonts/nunito-latin-400.woff2', 'fonts/nunito-latin-700.woff2', 'fonts/playfair-display-latin-700.woff2',
   'fonts/nunito-latin-ext-400.woff2', 'fonts/nunito-latin-ext-700.woff2', 'fonts/playfair-display-latin-ext-700.woff2',
