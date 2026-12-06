@@ -1259,7 +1259,7 @@ function renderReveal() {
     card.replaceChildren(
       h('p', { class: 'you' }, T.reveal.youDrew),
       h('p', { class: `drawn-name ${nameClass}` }, data.kap),
-      facts.length ? h('ul', { class: 'facts' }, facts.map(([k, v]) => h('li', null, h('span', { class: 'k' }, k), h('span', { class: 'v' }, v)))) : null,
+      facts.length ? h('ul', { class: 'facts' }, facts.map(([k, v]) => h('li', null, h('span', { class: 'k' }, k), h('span', { class: 'v' }, v)))) : '',
       h('p', { class: 'card-id' }, h('span', { class: 'id-badge' }, T.reveal.drawId(data.id)), ' ', data.e)
     );
   }
