@@ -2,6 +2,8 @@
 
 Egyetlen statikus webalkalmazás egy család (3–30 fő) karácsonyi ajándékhúzásához. A szuperadmin (aki maga nem vesz részt a húzásban) beállítja az eseményt, megnyomja a „Húzás!” gombot, majd mindenkinek elküldi a saját titkos linkjét. A résztvevő a linkre koppintva kibontja az ajándékdobozt, és meglátja, kit húzott.
 
+**Kipróbálás:** https://fausztg-coder.github.io/Christmas/ (a GitHub Pages bekapcsolása után, lásd lent)
+
 Szerver, fiók, analitika, cookie és külső hívás nincs: minden a böngészőben és a linkekben él. Sima HTML, CSS és JavaScript (natív ES modulok), build és függőség nélkül. A specifikáció: `Karácsonyi ajándékhúzó – specifikáció`.
 
 ## Kipróbálás helyben
@@ -23,9 +25,9 @@ Lefedett esetek: T-01–T-08, T-10–T-12, T-16, T-19 (húzó algoritmus, linkek
 
 ## Publikálás GitHub Pagesre
 
-1. Nyilvános repo, pl. `ajandekhuzo`.
-2. Settings → Pages → Source: „Deploy from a branch”, `main` ág, `/ (root)`.
-3. Elérhetőség: `https://<felhasználó>.github.io/ajandekhuzo/`. Minden hivatkozás relatív, így alkönyvtárban is működik.
+1. Repo, pl. `ajandekhuzo` (jelenleg: `fausztg-coder/Christmas`). Privát repóhoz fizetős GitHub-csomag kell a Pageshez, különben legyen nyilvános.
+2. Settings → Pages → Source: „Deploy from a branch”, válaszd azt az ágat (pl. `main` vagy `ccr-218793f0-fi71f9`), mappa: `/ (root)`.
+3. Elérhetőség: `https://<felhasználó>.github.io/<repo>/`, most: https://fausztg-coder.github.io/Christmas/. Minden hivatkozás relatív, így alkönyvtárban is működik.
 4. Opcionális saját domain `CNAME` fájllal.
 
 ## Fájlok
