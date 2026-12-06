@@ -192,8 +192,9 @@ export const T = {
     calendarNeedsDate: 'Naptárbejegyzéshez add meg az átadás dátumát az Alapok lépésben.',
     email: 'E-mail',
     copyShort: 'Másolás',
+    // The link sits alone on the last line: chat apps detect it best that way.
     shareText: (name, event, id, url) =>
-      `Szia, ${name}! Itt a titkos linked az ajándékhúzáshoz (${event}, #${id}): ${url}`,
+      `Szia, ${name}! Itt a titkos linked az ajándékhúzáshoz (${event}, azonosító: ${id}):\n\n${url}`,
     shareSubject: (event) => `Ajándékhúzás: ${event}`,
     lockedNote: 'A beállítások zárolva vannak. Módosításhoz kezdj új húzást.',
     drawIdNote: (id) =>

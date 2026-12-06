@@ -1,6 +1,6 @@
 // Secret link encoding / decoding. Pure module (no DOM), usable from Node tests.
 //
-// Layout of the encoded token (then base64url):
+// Layout of the encoded token bytes (then base62, see below):
 //   [ salt: 8 bytes ][ obscured UTF-8 JSON ][ CRC32 of salt+ciphertext: 4 bytes, big endian ]
 //
 // The JSON is XOR-ed with a keystream derived from the per-link random salt.
@@ -57,6 +57,37 @@ export function fromBase64Url(str) {
     if (chars >= 4) out[o++] = acc & 255;
   }
   return out;
+}
+
+// ---------- base62 (letters and digits only) ----------
+// Chat apps treat "_", "-" and "~" in text as formatting (italic, strike-through) or
+// word boundaries and can cut or corrupt a link at those characters. Tokens therefore use
+// only [0-9A-Za-z]. A leading 0x01 byte keeps leading zero bytes.
+
+const B62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+
+export function toBase62(bytes) {
+  let n = 1n;
+  for (const b of bytes) n = (n << 8n) | BigInt(b);
+  let out = '';
+  while (n > 0n) {
+    out = B62[Number(n % 62n)] + out;
+    n /= 62n;
+  }
+  return out;
+}
+
+export function fromBase62(str) {
+  if (!/^[0-9A-Za-z]+$/.test(str)) throw new LinkError('base62', 'bad character');
+  let n = 0n;
+  for (const c of str) n = n * 62n + BigInt(B62.indexOf(c));
+  const bytes = [];
+  while (n > 0n) {
+    bytes.unshift(Number(n & 255n));
+    n >>= 8n;
+  }
+  if (bytes.shift() !== 1) throw new LinkError('base62', 'bad marker');
+  return Uint8Array.from(bytes);
 }
 
 // ---------- CRC32 (IEEE) ----------
@@ -180,8 +211,11 @@ export function normalizePayload(o) {
 
 // ---------- encode / decode ----------
 
-/** Encode a payload into a token (the part after "#h="). */
-export function encodeToken(payload, randomBytes = secureBytes) {
+/**
+ * Encode a payload into a token (the part after "#h=").
+ * scheme 'b62' is the current format; 'b64' (base64url) is the legacy one, kept for tests.
+ */
+export function encodeToken(payload, randomBytes = secureBytes, scheme = 'b62') {
   const clean = normalizePayload(payload);
   // Fixed key order keeps the JSON stable.
   const ordered = {};
@@ -196,13 +230,10 @@ export function encodeToken(payload, randomBytes = secureBytes) {
   body.set(cipher, SALT_BYTES);
   const crc = crc32(body.subarray(0, SALT_BYTES + cipher.length));
   new DataView(body.buffer).setUint32(SALT_BYTES + cipher.length, crc, false);
-  return toBase64Url(body);
+  return scheme === 'b64' ? toBase64Url(body) : toBase62(body);
 }
 
-/** Decode a token. Throws LinkError for anything damaged, truncated or unknown. */
-export function decodeToken(token) {
-  if (typeof token !== 'string' || !token) throw new LinkError('empty');
-  const body = fromBase64Url(token);
+function parseBody(body) {
   if (body.length < SALT_BYTES + 2 + 4) throw new LinkError('short');
   const split = body.length - 4;
   const expected = new DataView(body.buffer, body.byteOffset).getUint32(split, false);
@@ -216,6 +247,24 @@ export function decodeToken(token) {
     throw new LinkError('json');
   }
   return normalizePayload(json);
+}
+
+/**
+ * Decode a token. Throws LinkError for anything damaged, truncated or unknown.
+ * Current links are base62; older base64url links still open (the CRC tells them apart).
+ */
+export function decodeToken(token) {
+  if (typeof token !== 'string' || !token) throw new LinkError('empty');
+  let failure = null;
+  for (const decode of [fromBase62, fromBase64Url]) {
+    try {
+      return parseBody(decode(token));
+    } catch (err) {
+      if (!(err instanceof LinkError)) throw err;
+      failure = failure || err;
+    }
+  }
+  throw failure;
 }
 
 /** Page URL without hash and without a trailing index.html. */

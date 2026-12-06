@@ -23,3 +23,18 @@ test('no date means no calendar entry; end of month/year rolls over', () => {
   assert.equal(nextDay('2026-12-31'), '2027-01-01');
   assert.equal(nextDay('2028-02-28'), '2028-02-29');
 });
+
+test('the link is the last thing in the message, alone on its line, nothing after it', async () => {
+  const { T } = await import('../js/texts.js');
+  const { encodeToken } = await import('../js/link.js');
+  const url = 'https://karacsony2026.fausztg.eu/#h=' + encodeToken({ v: 1, id: 'K7F3', ad: 'Dani', kap: 'Bogi', e: 'Karácsony' });
+  const text = T.links.shareText('Dani', 'Karácsony', 'K7F3', url);
+  assert.ok(text.endsWith(`\n\n${url}`));
+  assert.equal(text.includes('#K7F3'), false);
+  const t = shareTargets({ text, url, subject: 's', date: '2026-12-24', title: 't' });
+  for (const k of ['whatsapp', 'viber', 'email', 'calendar']) {
+    const q = new URL(t[k]);
+    const body = (k === 'calendar' ? q.searchParams.get('details') : q.searchParams.get('text') ?? q.searchParams.get('body'));
+    assert.ok(body.endsWith(url), k);
+  }
+});

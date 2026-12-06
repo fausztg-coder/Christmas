@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  encodeToken, decodeToken, LinkError, crc32, toBase64Url, fromBase64Url, tokenFromHash, buildUrl, baseUrl,
+  encodeToken, decodeToken, LinkError, crc32, toBase64Url, fromBase64Url, toBase62, fromBase62, tokenFromHash, buildUrl, baseUrl,
 } from '../js/link.js';
 
 const sample = {
@@ -24,12 +24,31 @@ test('names are not readable in the token and links differ each time', () => {
   const b = encodeToken(sample);
   assert.notEqual(a, b);
   assert.equal(a.includes('Bogi'), false);
-  assert.equal(Buffer.from(a, 'base64url').toString('latin1').includes('Bogi'), false);
 });
 
 test('token length is in the expected range', () => {
   const len = encodeToken(sample).length;
-  assert.ok(len > 100 && len < 260, `len ${len}`);
+  assert.ok(len > 100 && len < 280, `len ${len}`);
+});
+
+test('tokens are letters and digits only (chat apps cut or format at _ - ~ *)', () => {
+  for (let i = 0; i < 300; i++) {
+    const t = encodeToken({ ...sample, ad: `Név ${i}`, kap: 'Űrhajós Ödön' });
+    assert.match(t, /^[0-9A-Za-z]+$/);
+    assert.equal(decodeToken(t).ad, `Név ${i}`);
+  }
+});
+
+test('old base64url links keep working', () => {
+  const legacy = encodeToken(sample, undefined, 'b64');
+  assert.deepEqual(decodeToken(legacy), sample);
+  assert.throws(() => decodeToken(legacy.slice(0, -5)), LinkError);
+});
+
+test('base62 keeps leading zero bytes', () => {
+  for (const b of [[0], [0, 0, 1], [0, 255], [255, 0, 0], []]) {
+    assert.deepEqual([...fromBase62(toBase62(Uint8Array.from(b)))], b);
+  }
 });
 
 // T-10
@@ -76,6 +95,7 @@ test('hash helpers', () => {
   assert.equal(tokenFromHash('#h=' + t), t);
   assert.equal(tokenFromHash('#h=' + t + '.'), t);
   assert.equal(tokenFromHash('#h=' + t + '\n'), t);
+  assert.equal(tokenFromHash('#h=' + t + ').'), t);
   assert.equal(tokenFromHash(''), null);
   assert.equal(tokenFromHash('#x=1'), null);
   assert.equal(buildUrl('https://u.github.io/ajandekhuzo/index.html?x=1#old', t), `https://u.github.io/ajandekhuzo/#h=${t}`);
