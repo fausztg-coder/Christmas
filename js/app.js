@@ -978,6 +978,7 @@ function shareTexts(p, url) {
       subject: T.links.shareSubject(e.name),
       date: e.date,
       title: T.links.calendarTitle(M.normName(e.name)),
+      viberTexts: [text, T.links.shareShort(p.name, url), url],
     }),
   };
 }
@@ -1000,7 +1001,12 @@ function shareMenu(p, url) {
   }
   items.push(
     link('', targets.whatsapp, 'chat', T.links.whatsapp, ext),
-    link('', targets.viber, 'chat', T.links.viber),
+    targets.viber
+      ? link('', targets.viber, 'chat', T.links.viber)
+      : h('a', {
+          class: 'btn btn-secondary btn-small', href: targets.viberOpen,
+          onclick: async () => { if (await copyText(text)) toast(T.links.viberCopied, 7000); },
+        }, icon('chat'), T.links.viber),
     isTouch()
       ? link('', targets.messenger, 'chat', T.links.messenger)
       : h('a', {

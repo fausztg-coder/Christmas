@@ -39,10 +39,25 @@ test('tokens are letters and digits only (chat apps cut or format at _ - ~ *)', 
   }
 });
 
-test('old base64url links keep working', () => {
-  const legacy = encodeToken(sample, undefined, 'b64');
+test('older JSON-format links (base62 and base64url) keep working', () => {
+  const legacy = encodeToken(sample, undefined, { scheme: 'b64', format: 'json' });
   assert.deepEqual(decodeToken(legacy), sample);
   assert.throws(() => decodeToken(legacy.slice(0, -5)), LinkError);
+  assert.deepEqual(decodeToken(encodeToken(sample, undefined, { format: 'json' })), sample);
+});
+
+test('compact v2 links are much shorter than the JSON ones (Viber cuts at 200 characters)', () => {
+  const v2 = encodeToken(sample).length;
+  const json = encodeToken(sample, undefined, { format: 'json' }).length;
+  assert.ok(v2 < json - 25, `v2 ${v2}, json ${json}`);
+  assert.ok(v2 <= 140, `v2 ${v2}`);
+});
+
+test('control characters and the field separator are refused in text fields', () => {
+  for (const bad of ['a\u001fb', 'a\nb', 'a\u0000b']) {
+    assert.throws(() => encodeToken({ ...sample, kap: bad }), LinkError);
+    assert.throws(() => encodeToken({ ...sample, m: bad }), LinkError);
+  }
 });
 
 test('base62 keeps leading zero bytes', () => {

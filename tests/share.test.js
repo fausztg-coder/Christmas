@@ -38,3 +38,25 @@ test('the link is the last thing in the message, alone on its line, nothing afte
     assert.ok(body.endsWith(url), k);
   }
 });
+
+test('Viber: first message that fits 200 characters is used; falls back to copying', async () => {
+  const { T } = await import('../js/texts.js');
+  const { encodeToken } = await import('../js/link.js');
+  const { VIBER_MAX, pickViberText } = await import('../js/share.js');
+  const base = 'https://karacsony2026.fausztg.eu/';
+  const mk = (extra = {}) => {
+    const url = base + '#h=' + encodeToken({ v: 1, id: 'MT8N', ad: 'Tünde', kap: 'Bogi', e: 'Családi karácsony 2026', k: 10000, p: 'Ft', d: '2026-12-25', a: 'Dani', ...extra });
+    const text = T.links.shareText('Tünde', 'Családi karácsony 2026', 'MT8N', url);
+    return { url, text, t: shareTargets({ text, url, subject: 's', viberTexts: [text, T.links.shareShort('Tünde', url), url] }) };
+  };
+  const typical = mk();
+  assert.ok(typical.url.length < 190, `url ${typical.url.length}`);
+  assert.ok(typical.t.viber, 'a typical link must be sendable through Viber');
+  const sent = decodeURIComponent(typical.t.viber.replace('viber://forward?text=', ''));
+  assert.ok(sent.length <= VIBER_MAX && sent.endsWith(typical.url));
+  // an extreme link (long note) cannot fit at all
+  const huge = mk({ m: 'x'.repeat(80), e: 'E'.repeat(60) });
+  assert.equal(huge.t.viber, null);
+  assert.equal(huge.t.viberOpen, 'viber://chats');
+  assert.equal(pickViberText(['a'.repeat(201)]), null);
+});

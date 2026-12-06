@@ -160,6 +160,8 @@ export function secureBytes(n) {
 
 const MAX = { ad: 60, kap: 60, e: 120, m: 160, a: 60 };
 const CURRENCIES = ['Ft', 'EUR'];
+const CONTROL = /[\u0000-\u001f\u007f]/; // also keeps the field separator out of the text
+const SEP = '\u001f';
 
 export function isIsoDate(s) {
   if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
@@ -183,7 +185,7 @@ export function normalizePayload(o) {
   if (!isDrawId(o.id)) throw new LinkError('id');
   const out = { v: LINK_VERSION, id: o.id };
   for (const key of ['ad', 'kap', 'e']) {
-    if (typeof o[key] !== 'string' || !o[key].trim() || o[key].length > MAX[key]) {
+    if (typeof o[key] !== 'string' || !o[key].trim() || o[key].length > MAX[key] || CONTROL.test(o[key])) {
       throw new LinkError('field', key);
     }
     out[key] = o[key];
@@ -202,7 +204,7 @@ export function normalizePayload(o) {
   }
   for (const key of ['m', 'a']) {
     if (o[key] !== undefined) {
-      if (typeof o[key] !== 'string' || o[key].length > MAX[key]) throw new LinkError('field', key);
+      if (typeof o[key] !== 'string' || o[key].length > MAX[key] || CONTROL.test(o[key])) throw new LinkError('field', key);
       if (o[key]) out[key] = o[key];
     }
   }
@@ -211,18 +213,51 @@ export function normalizePayload(o) {
 
 // ---------- encode / decode ----------
 
+// Plaintext formats:
+//   v2 (current, short): fields joined by U+001F, in this order, trailing empty ones dropped:
+//        id, ad, kap, e, k, p, d, m, a
+//   json (older links):  {"v":1,"id":...}; recognised by the leading "{" (a draw id never starts with it)
+const ORDER = ['id', 'ad', 'kap', 'e', 'k', 'p', 'd', 'm', 'a'];
+
+function packV2(clean) {
+  const f = ORDER.map((k) => (clean[k] === undefined ? '' : String(clean[k])));
+  while (f.length && f[f.length - 1] === '') f.pop();
+  return f.join(SEP);
+}
+
+function unpackV2(text) {
+  const f = text.split(SEP);
+  if (f.length < 4) throw new LinkError('shape');
+  const o = { v: LINK_VERSION, id: f[0], ad: f[1], kap: f[2], e: f[3] };
+  if (f[4]) {
+    if (!/^\d{1,10}$/.test(f[4])) throw new LinkError('field', 'k');
+    o.k = Number(f[4]);
+    if (f[5]) o.p = f[5];
+  }
+  if (f[6]) o.d = f[6];
+  if (f[7]) o.m = f[7];
+  if (f[8]) o.a = f[8];
+  return o;
+}
+
 /**
  * Encode a payload into a token (the part after "#h=").
- * scheme 'b62' is the current format; 'b64' (base64url) is the legacy one, kept for tests.
+ * options.scheme: 'b62' (current) | 'b64' (legacy base64url); options.format: 'v2' | 'json' (legacy).
+ * The legacy options exist for tests only.
  */
-export function encodeToken(payload, randomBytes = secureBytes, scheme = 'b62') {
+export function encodeToken(payload, randomBytes = secureBytes, options = {}) {
+  const { scheme = 'b62', format = 'v2' } = options;
   const clean = normalizePayload(payload);
-  // Fixed key order keeps the JSON stable.
-  const ordered = {};
-  for (const k of ['v', 'id', 'ad', 'kap', 'e', 'k', 'p', 'd', 'm', 'a']) {
-    if (clean[k] !== undefined) ordered[k] = clean[k];
+  let text;
+  if (format === 'json') {
+    // Fixed key order keeps the JSON stable.
+    const ordered = {};
+    for (const k of ['v', ...ORDER]) if (clean[k] !== undefined) ordered[k] = clean[k];
+    text = JSON.stringify(ordered);
+  } else {
+    text = packV2(clean);
   }
-  const plain = new TextEncoder().encode(JSON.stringify(ordered));
+  const plain = new TextEncoder().encode(text);
   const salt = randomBytes(SALT_BYTES);
   const cipher = obscure(plain, salt);
   const body = new Uint8Array(SALT_BYTES + cipher.length + 4);
@@ -240,13 +275,15 @@ function parseBody(body) {
   if (crc32(body.subarray(0, split)) !== expected) throw new LinkError('crc');
   const salt = body.slice(0, SALT_BYTES);
   const plain = obscure(body.slice(SALT_BYTES, split), salt);
-  let json;
+  let obj;
   try {
-    json = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(plain));
-  } catch {
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(plain);
+    obj = text.startsWith('{') ? JSON.parse(text) : unpackV2(text);
+  } catch (err) {
+    if (err instanceof LinkError) throw err;
     throw new LinkError('json');
   }
-  return normalizePayload(json);
+  return normalizePayload(obj);
 }
 
 /**

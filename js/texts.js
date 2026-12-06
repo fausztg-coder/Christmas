@@ -195,6 +195,8 @@ export const T = {
     // The link sits alone on the last line: chat apps detect it best that way.
     shareText: (name, event, id, url) =>
       `Szia, ${name}! Itt a titkos linked az ajándékhúzáshoz (${event}, azonosító: ${id}):\n\n${url}`,
+    shareShort: (name, url) => `Szia, ${name}! Itt a titkos linked:\n\n${url}`,
+    viberCopied: 'A Viber az előre kitöltött üzenetet 200 karakterre vágja, ezért a teljes szöveget a vágólapra tettem. Illeszd be a Viberben.',
     shareSubject: (event) => `Ajándékhúzás: ${event}`,
     lockedNote: 'A beállítások zárolva vannak. Módosításhoz kezdj új húzást.',
     drawIdNote: (id) =>
