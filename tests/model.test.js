@@ -233,12 +233,11 @@ test('wishlists are encoded into the giver link, shown in resultTable, and edita
   const oldToken = st.draw.links.find((l) => l.pid === giverId).token;
   st.sent[giverId] = true;
 
-  // Edit wishlist after draw: pairing stays identical, giver's link refreshes and sent is cleared
+  // Edit wishlist after draw: pairing stays identical, giver's link refreshes silently without touching `sent`
   const upd = M.setWish(st, bogiId, 'Társasjáték');
   assert.equal(upd.ok, true);
-  assert.equal(upd.updatedPid, giverId);
-  assert.equal(upd.wasSent, true);
-  assert.equal(st.sent[giverId], undefined);
+  assert.equal(upd.updated, true);
+  assert.equal(st.sent[giverId], true);
   const newToken = st.draw.links.find((l) => l.pid === giverId).token;
   assert.notEqual(newToken, oldToken);
   const decoded = decodeToken(newToken);
@@ -250,7 +249,7 @@ test('wishlists are encoded into the giver link, shown in resultTable, and edita
   // Clearing wishlist removes `w` from the token
   const cleared = M.setWish(st, bogiId, '   ');
   assert.equal(cleared.ok, true);
-  assert.equal(cleared.wasSent, false);
+  assert.equal(cleared.updated, true);
   assert.equal(decodeToken(st.draw.links.find((l) => l.pid === giverId).token).w, undefined);
 
   // Export & import preserve wishlists, and legacy exports without `wish` still import

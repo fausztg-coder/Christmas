@@ -602,10 +602,6 @@ input[aria-invalid='true'], select[aria-invalid='true'] { border-color: var(--hi
 .link-row { background: var(--ho); border: 1px solid #e3d6b0; border-radius: 12px; padding: 10px 12px; }
 .link-top { display: flex; align-items: center; gap: 10px; }
 .link-top .person-name { flex: 1; }
-.updated-badge {
-  font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 12px;
-  background: #fff1ef; color: var(--piros-sotet); border: 1px solid var(--piros);
-}
 .link-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center; }
 .sent-label { display: inline-flex; align-items: center; gap: 8px; min-height: var(--tap); cursor: pointer; font-size: var(--fs-small); margin-left: auto; }
 .sent-label input { width: 22px; height: 22px; accent-color: var(--fenyo); }

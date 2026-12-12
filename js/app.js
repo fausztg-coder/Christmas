@@ -38,7 +38,6 @@ const ui = {
   copied: null,
   copyFail: null,
   shareOpen: null,
-  updatedLinks: new Set(),
   drawError: false,
   animate: false,
   focus: null, // data-fk to focus after the next render
@@ -629,16 +628,7 @@ function openWishDialog(p, { onSaved } = {}) {
             area.focus();
             return false;
           }
-          if (r.updatedPid) {
-            if (r.wasSent) {
-              ui.updatedLinks.add(r.updatedPid);
-              toast(T.links.wishUpdatedWasSent, 6000);
-            } else {
-              toast(T.links.wishUpdatedAfterDraw, 4500);
-            }
-          } else {
-            toast(T.people.wishSaved);
-          }
+          toast(r.updated ? T.links.wishUpdatedAfterDraw : T.people.wishSaved, r.updated ? 5000 : 3200);
           commit({ focus: state.draw ? null : `wish-${p.id}` });
           if (onSaved) onSaved();
         },
@@ -855,7 +845,6 @@ function doDraw() {
   ui.showResult = false;
   ui.shareOpen = null;
   ui.copied = null;
-  ui.updatedLinks.clear();
   ui.focusHeading = true;
   ui.storageOk = S.saveStored(M.toStored(state));
   if (reducedMotion()) {
@@ -920,15 +909,13 @@ function viewLinks() {
     const url = L.buildUrl(pageBase(), link.token);
     const sent = !!state.sent[p.id];
     const copied = ui.copied === p.id;
-    const updated = ui.updatedLinks.has(p.id) && !sent;
     const li = h('li', { class: `link-row${sent ? ' is-sent' : ''}` });
     li.append(
       h(
         'div',
         { class: 'link-top' },
         h('span', { class: `avatar c${state.people.indexOf(p) % 3}`, 'aria-hidden': 'true' }, [...p.name][0] || '?'),
-        h('span', { class: 'person-name' }, p.name),
-        updated ? h('span', { class: 'updated-badge' }, T.links.linkUpdated) : null
+        h('span', { class: 'person-name' }, p.name)
       ),
       h(
         'div',
@@ -949,12 +936,8 @@ function viewLinks() {
           h('input', {
             type: 'checkbox', checked: sent, fk: `sent-${p.id}`, 'aria-label': T.links.sentFor(p.name),
             onchange: (ev) => {
-              if (ev.target.checked) {
-                state.sent[p.id] = true;
-                ui.updatedLinks.delete(p.id);
-              } else {
-                delete state.sent[p.id];
-              }
+              if (ev.target.checked) state.sent[p.id] = true;
+              else delete state.sent[p.id];
               commit({ focus: `sent-${p.id}` });
             },
           }),
@@ -1186,7 +1169,6 @@ async function askNewDraw() {
   ui.showResult = false;
   ui.shareOpen = null;
   ui.copied = null;
-  ui.updatedLinks.clear();
   state.step = 4;
   ui.focusHeading = true;
   ui.animate = true;
@@ -1256,7 +1238,6 @@ function openData() {
       ui.tried = false;
       ui.openCards.clear();
       ui.showResult = false;
-      ui.updatedLinks.clear();
       document.querySelector('dialog[open]')?.close('');
       render();
       toast(T.data.deleteDone);
@@ -1294,7 +1275,6 @@ function openData() {
           ui.showResult = false;
           ui.shareOpen = null;
           ui.openCards.clear();
-          ui.updatedLinks.clear();
           document.querySelector('dialog[open]')?.close('');
           state.step = 1;
           ui.animate = true;
@@ -1336,7 +1316,6 @@ async function importFile(file) {
   ui.showResult = false;
   ui.shareOpen = null;
   ui.openCards.clear();
-  ui.updatedLinks.clear();
   ui.editing = null;
   ui.animate = true;
   if (isReveal()) history.replaceState(null, '', pageBase());

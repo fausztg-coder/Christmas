@@ -175,8 +175,9 @@ export function renamePerson(state, id, raw) {
 
 /**
  * Set a participant's wishlist. Allowed both before and after the draw.
- * After a draw, the pairing stays unchanged; the token of the giver who drew
- * this person is regenerated and marked unsent so the admin knows to re-send it.
+ * After a draw, the pairing stays unchanged and the matching giver's token is
+ * silently regenerated without touching `state.sent` (so the UI never leaks
+ * who drew whom).
  */
 export function setWish(state, id, raw, { randomBytes } = {}) {
   const p = byId(state, id);
@@ -185,7 +186,7 @@ export function setWish(state, id, raw, { randomBytes } = {}) {
   if (wish.length > LIMITS.wishMax) return { ok: false, error: 'wishLong' };
   const changed = (p.wish || '') !== wish;
   p.wish = wish;
-  if (!state.draw || !changed) return { ok: true, wish, updatedPid: null, wasSent: false };
+  if (!state.draw || !changed) return { ok: true, wish, updated: false };
 
   for (const link of state.draw.links) {
     let d;
@@ -205,11 +206,9 @@ export function setWish(state, id, raw, { randomBytes } = {}) {
     if (d.a !== undefined) payload.a = d.a;
     if (wish) payload.w = wish;
     link.token = encodeToken(payload, randomBytes);
-    const wasSent = !!state.sent[link.pid];
-    delete state.sent[link.pid];
-    return { ok: true, wish, updatedPid: link.pid, wasSent };
+    return { ok: true, wish, updated: true };
   }
-  return { ok: true, wish, updatedPid: null, wasSent: false };
+  return { ok: true, wish, updated: false };
 }
 
 export function removePerson(state, id) {
