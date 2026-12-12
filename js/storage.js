@@ -3,7 +3,7 @@
 // and leaves the caller's current state untouched.
 
 import { SCHEMA, LIMITS, CURRENCIES, createState, normName, normWish, nameKey, byId } from './model.js';
-import { isIsoDate, isDrawId, decodeToken } from './link.js';
+import { isIsoDate, isDrawId, decodeToken, SHORT_CODE_RE } from './link.js';
 import { buildAllowed, isValidAssignment } from './draw.js';
 
 export const STORAGE_KEY = 'ajandekhuzo.v1';
@@ -232,10 +232,20 @@ function validateDraw(d, state) {
     const target = names.indexOf(data.kap);
     if (target < 0) fail('draw.token');
     perm[idx] = target;
-    links.push({ pid: link.pid, token: link.token });
+    const item = { pid: link.pid, token: link.token };
+    if (link.code !== undefined) {
+      if (typeof link.code !== 'string' || !SHORT_CODE_RE.test(link.code)) fail('draw.code');
+      item.code = link.code;
+    }
+    links.push(item);
   }
   if (!isValidAssignment(allowed, perm)) fail('draw.rules');
-  return { id: d.id, links };
+  const out = { id: d.id, links };
+  if (d.shortKey !== undefined) {
+    if (typeof d.shortKey !== 'string' || d.shortKey.length < 16 || d.shortKey.length > 128) fail('draw.shortKey');
+    out.shortKey = d.shortKey;
+  }
+  return out;
 }
 
 // ---------- export / import ----------

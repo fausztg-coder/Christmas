@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  encodeToken, decodeToken, LinkError, crc32, toBase64Url, fromBase64Url, toBase62, fromBase62, tokenFromHash, buildUrl, baseUrl,
+  encodeToken, decodeToken, LinkError, crc32, toBase64Url, fromBase64Url, toBase62, fromBase62, tokenFromHash, shortCodeFromHash, buildUrl, buildShortUrl, baseUrl,
 } from '../js/link.js';
 
 const sample = {
@@ -125,4 +125,14 @@ test('wishlist field supports multi-line text, accents, and optional omission', 
   for (const bad of ['a\u001fb', 'a\u0000b', 'a\rb', 'x'.repeat(241)]) {
     assert.throws(() => encodeToken({ ...sample, w: bad }), LinkError);
   }
+});
+
+test('short link helpers build and parse #s= codes cleanly', () => {
+  const url = buildShortUrl('https://karacsony2026.fausztg.eu/', 'Ab12Cd34Ef');
+  assert.equal(url, 'https://karacsony2026.fausztg.eu/#s=Ab12Cd34Ef');
+  assert.ok(url.length < 50);
+  assert.equal(shortCodeFromHash('#s=Ab12Cd34Ef'), 'Ab12Cd34Ef');
+  assert.equal(shortCodeFromHash('#s=Ab12Cd34Ef).'), 'Ab12Cd34Ef');
+  assert.equal(shortCodeFromHash('#s=bad'), null);
+  assert.equal(shortCodeFromHash('#h=Ab12Cd34Ef'), null);
 });

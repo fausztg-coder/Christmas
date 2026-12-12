@@ -70,6 +70,14 @@ export function newId(rng) {
   return `p${(idCounter++).toString(36)}${r}`;
 }
 
+/** Random 24-char key used to authorize short-link updates in Cloudflare KV. */
+export function newShortKey() {
+  const alpha = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+  const buf = new Uint8Array(24);
+  globalThis.crypto.getRandomValues(buf);
+  return Array.from(buf, (b) => alpha[b % alpha.length]).join('');
+}
+
 export const isLocked = (state) => !!state.draw;
 export const byId = (state, id) => state.people.find((p) => p.id === id) || null;
 
@@ -206,9 +214,9 @@ export function setWish(state, id, raw, { randomBytes } = {}) {
     if (d.a !== undefined) payload.a = d.a;
     if (wish) payload.w = wish;
     link.token = encodeToken(payload, randomBytes);
-    return { ok: true, wish, updated: true };
+    return { ok: true, wish, updated: true, updatedLink: link };
   }
-  return { ok: true, wish, updated: false };
+  return { ok: true, wish, updated: false, updatedLink: null };
 }
 
 export function removePerson(state, id) {
@@ -361,7 +369,7 @@ export function makeDraw(state, { rng, randomBytes } = {}) {
   const decoded = links.map((l) => decodeToken(l.token));
   const targets = new Set(decoded.map((d) => d.kap));
   if (targets.size !== names.length) throw new DrawError({ ok: false, code: 'no-matching', names: [] });
-  return { id: result.id, links };
+  return { id: result.id, shortKey: newShortKey(), links };
 }
 
 /** Decode the stored links into the full result table (super-admin only). */

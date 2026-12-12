@@ -219,7 +219,8 @@ export const T = {
     wishlistsBtn: (filled, total) => `Kívánságlisták (${filled}/${total})`,
     wishlistsTitle: 'Kívánságlisták',
     wishlistsIntro:
-      'Itt megnézheted és módosíthatod a résztvevők kívánságlistáját anélkül, hogy a párosítás látszana. Ha húzás után módosítasz egy listát, a párosítás marad, de a frissített linkeket újra el kell küldeni.',
+      'Itt megnézheted és módosíthatod a résztvevők kívánságlistáját anélkül, hogy a párosítás látszana. Rövid linkeknél a módosítás automatikusan frissül a meglévő linkben is.',
+    wishUpdatedLive: 'Kívánságlista elmentve. A rövid link automatikusan frissült – nem kell újra elküldeni!',
     wishUpdatedAfterDraw: 'Kívánságlista mentve. A módosítás a frissített linkek újraküldésével jelenik meg.',
     newDrawTitle: 'Új húzás?',
     newDrawText: 'A korábbi linkek elavulnak, az újakat mindenkinek ki kell küldeni.',

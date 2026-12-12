@@ -1,5 +1,5 @@
 // Offline support: network first, cache as a fallback. Nothing is ever sent anywhere.
-const CACHE = 'ajandekhuzo-v2';
+const CACHE = 'ajandekhuzo-v3';
 const FILES = [
   './', 'index.html', 'css/style.css',
   'js/app.js', 'js/draw.js', 'js/link.js', 'js/model.js', 'js/storage.js', 'js/share.js', 'js/texts.js', 'js/ui.js', 'js/art.js',
@@ -23,7 +23,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   event.respondWith(
     fetch(req)
       .then((res) => {

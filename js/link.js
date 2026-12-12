@@ -315,8 +315,14 @@ export function baseUrl(href) {
   return String(href).split('#')[0].split('?')[0].replace(/index\.html$/, '');
 }
 
+export const SHORT_CODE_RE = /^[0-9A-Za-z]{6,16}$/;
+
 export function buildUrl(base, token) {
   return `${baseUrl(base)}#h=${token}`;
+}
+
+export function buildShortUrl(base, code) {
+  return `${baseUrl(base)}#s=${code}`;
 }
 
 /** Extract the token from location.hash; null when it is not a reveal link. */
@@ -325,4 +331,12 @@ export function tokenFromHash(hash) {
   if (!m) return null;
   // Chat apps like to append punctuation or whitespace; ignore trailing junk.
   return m[1].replace(/[^A-Za-z0-9_-]+$/, '').replace(/^[^A-Za-z0-9_-]+/, '');
+}
+
+/** Extract the short code from location.hash (#s=<code>); null when not a short reveal link. */
+export function shortCodeFromHash(hash) {
+  const m = /^#s=(.*)$/s.exec(String(hash || ''));
+  if (!m) return null;
+  const code = m[1].replace(/[^A-Za-z0-9]+$/, '').replace(/^[^A-Za-z0-9]+/, '');
+  return SHORT_CODE_RE.test(code) ? code : null;
 }

@@ -38,6 +38,7 @@ const ui = {
   copied: null,
   copyFail: null,
   shareOpen: null,
+  shortSyncedDrawId: null,
   drawError: false,
   animate: false,
   focus: null, // data-fk to focus after the next render
@@ -76,12 +77,62 @@ function commit({ focus } = {}) {
   render();
 }
 
-const isReveal = () => /^#h=/.test(location.hash);
+const isReveal = () => /^#[hs]=/.test(location.hash);
 
 function route() {
   setSnow(prefs.snow !== false);
   if (isReveal()) renderReveal();
   else render();
+}
+
+/**
+ * Sync one or more draw links to Cloudflare KV (POST /api/s) to obtain or update
+ * 10-char short codes (#s=<code>). Silently returns false offline or on static hosts.
+ */
+async function syncShortLinks(targetLinks) {
+  if (!state.draw || !targetLinks || !targetLinks.length) return false;
+  const drawRef = state.draw;
+  if (!drawRef.shortKey) drawRef.shortKey = M.newShortKey();
+  try {
+    const res = await fetch('api/s', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        key: drawRef.shortKey,
+        items: targetLinks.map((l) => (l.code ? { pid: l.pid, code: l.code, token: l.token } : { pid: l.pid, token: l.token })),
+      }),
+    });
+    if (!res.ok) return false;
+    const data = await res.json();
+    if (!data || !data.ok || !Array.isArray(data.items)) return false;
+    if (state.draw !== drawRef) return false;
+    let changed = false;
+    for (const item of data.items) {
+      if (!item.code) continue;
+      const link = drawRef.links.find((l) => l.pid === item.pid);
+      if (link && link.code !== item.code) {
+        link.code = item.code;
+        changed = true;
+      }
+    }
+    if (changed) ui.storageOk = S.saveStored(M.toStored(state));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function ensureShortLinks() {
+  if (!state.draw || ui.shortSyncedDrawId === state.draw.id) return;
+  const missing = state.draw.links.filter((l) => !l.code);
+  if (!missing.length) {
+    ui.shortSyncedDrawId = state.draw.id;
+    return;
+  }
+  ui.shortSyncedDrawId = state.draw.id;
+  syncShortLinks(missing).then((ok) => {
+    if (ok && !isReveal() && state.draw) render();
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -620,7 +671,8 @@ function openWishDialog(p, { onSaved } = {}) {
         label: T.btn.save,
         kind: 'primary',
         value: 'ok',
-        onClick: () => {
+        onClick: async () => {
+          const hadCode = !!(state.draw && state.draw.links.some((l) => l.code));
           const r = M.setWish(state, p.id, area.value);
           if (!r.ok) {
             err.hidden = false;
@@ -628,9 +680,19 @@ function openWishDialog(p, { onSaved } = {}) {
             area.focus();
             return false;
           }
-          toast(r.updated ? T.links.wishUpdatedAfterDraw : T.people.wishSaved, r.updated ? 5000 : 3200);
           commit({ focus: state.draw ? null : `wish-${p.id}` });
           if (onSaved) onSaved();
+          if (r.updated && r.updatedLink) {
+            const live = await syncShortLinks([r.updatedLink]);
+            if (live && hadCode) {
+              toast(T.links.wishUpdatedLive, 5000);
+            } else {
+              if (live && !isReveal() && state.draw) render();
+              toast(T.links.wishUpdatedAfterDraw, 5000);
+            }
+          } else {
+            toast(T.people.wishSaved);
+          }
         },
       },
     ],
@@ -845,13 +907,16 @@ function doDraw() {
   ui.showResult = false;
   ui.shareOpen = null;
   ui.copied = null;
+  ui.shortSyncedDrawId = result.id;
   ui.focusHeading = true;
   ui.storageOk = S.saveStored(M.toStored(state));
+  const shortSync = syncShortLinks(state.draw.links);
   if (reducedMotion()) {
     render();
+    shortSync.then((ok) => { if (ok && !isReveal() && state.draw) render(); });
     return;
   }
-  drawAnimation(state.people.map((p) => p.name)).then(() => {
+  Promise.all([drawAnimation(state.people.map((p) => p.name)), shortSync]).then(() => {
     render();
     window.scrollTo({ top: 0 });
   });
@@ -900,13 +965,14 @@ function pageBase() {
 
 function viewLinks() {
   const d = state.draw;
+  ensureShortLinks();
   const sentCount = state.people.filter((p) => state.sent[p.id]).length;
 
   const rows = h('ul', { class: 'link-list', 'aria-label': T.links.listLabel });
   for (const p of state.people) {
     const link = d.links.find((l) => l.pid === p.id);
     if (!link) continue;
-    const url = L.buildUrl(pageBase(), link.token);
+    const url = link.code ? L.buildShortUrl(pageBase(), link.code) : L.buildUrl(pageBase(), link.token);
     const sent = !!state.sent[p.id];
     const copied = ui.copied === p.id;
     const li = h('li', { class: `link-row${sent ? ' is-sent' : ''}` });
@@ -1169,6 +1235,7 @@ async function askNewDraw() {
   ui.showResult = false;
   ui.shareOpen = null;
   ui.copied = null;
+  ui.shortSyncedDrawId = null;
   state.step = 4;
   ui.focusHeading = true;
   ui.animate = true;
@@ -1316,6 +1383,7 @@ async function importFile(file) {
   ui.showResult = false;
   ui.shareOpen = null;
   ui.openCards.clear();
+  ui.shortSyncedDrawId = null;
   ui.editing = null;
   ui.animate = true;
   if (isReveal()) history.replaceState(null, '', pageBase());
@@ -1367,14 +1435,49 @@ function onSnow(on) {
   setSnow(on);
 }
 
-function renderReveal() {
+let revealReqId = 0;
+
+function revealLoading() {
+  document.title = T.appTitle;
+  root.replaceChildren(
+    h(
+      'div',
+      { class: 'reveal-page' },
+      garland(),
+      h('main', { id: 'main', class: 'reveal-main' }, h('p', { class: 'reveal-hint' }, T.loading)),
+      h('footer', { class: 'site-footer' }, snowSwitch(prefs.snow !== false, onSnow))
+    )
+  );
+}
+
+async function renderReveal() {
+  const reqId = ++revealReqId;
+  const shortCode = L.shortCodeFromHash(location.hash);
   let data;
-  try {
-    data = L.decodeToken(L.tokenFromHash(location.hash));
-  } catch {
-    revealError();
-    return;
+  if (shortCode) {
+    revealLoading();
+    try {
+      const res = await fetch(`api/s/${shortCode}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error('not_found');
+      const body = await res.json();
+      if (reqId !== revealReqId) return;
+      data = L.decodeToken(body.token);
+    } catch {
+      if (reqId === revealReqId) revealError();
+      return;
+    }
+  } else {
+    try {
+      data = L.decodeToken(L.tokenFromHash(location.hash));
+    } catch {
+      revealError();
+      return;
+    }
   }
+  renderRevealData(data);
+}
+
+function renderRevealData(data) {
   document.title = T.appTitle;
   const reduced = reducedMotion();
 
