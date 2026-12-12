@@ -38,6 +38,7 @@ const ui = {
   copied: null,
   copyFail: null,
   shareOpen: null,
+  updatedLinks: new Set(),
   drawError: false,
   animate: false,
   focus: null, // data-fk to focus after the next render
@@ -567,10 +568,84 @@ function personRow(p, index, isFirstUnit, isLastUnit) {
           onchange: (ev) => { M.setPartner(state, p.id, ev.target.value || null); commit({ focus: `partner-${p.id}` }); },
         }, options)
       ),
+      h('button', {
+        type: 'button',
+        class: `btn btn-secondary btn-small wish-btn${p.wish ? ' has' : ''}`,
+        fk: `wish-${p.id}`,
+        'aria-label': `${T.btn.wishEdit}: ${p.name}`,
+        onclick: () => openWishDialog(p),
+      }, icon('wish'), T.btn.wishEdit),
       mate ? h('span', { class: 'visually-hidden' }, T.people.coupleOf(mate.name)) : null
-    )
+    ),
+    p.wish ? h('p', { class: 'person-wish' }, p.wish) : null
   );
   return row;
+}
+
+function openWishDialog(p, { onSaved } = {}) {
+  const area = h('textarea', {
+    id: 'wish-text',
+    rows: '5',
+    placeholder: T.people.wishPlaceholder,
+    value: p.wish || '',
+    'aria-describedby': 'wish-count wish-err',
+  });
+  const count = h('p', { class: 'hint', id: 'wish-count' });
+  const err = h('p', { class: 'error', id: 'wish-err', hidden: true }, icon('warn'), h('span', null, T.people.err.wishLong));
+
+  const updateCount = () => {
+    const len = M.normWish(area.value).length;
+    count.textContent = T.people.wishCount(len, M.LIMITS.wishMax);
+    const over = len > M.LIMITS.wishMax;
+    area.setAttribute('aria-invalid', over ? 'true' : 'false');
+    err.hidden = !over;
+  };
+  area.addEventListener('input', updateCount);
+  updateCount();
+
+  const content = h(
+    'div',
+    { class: 'field' },
+    h('label', { for: 'wish-text' }, T.people.wishLabel),
+    area,
+    count,
+    err
+  );
+
+  openDialog({
+    title: T.people.wishDialogTitle(p.name),
+    content,
+    actions: [
+      { label: T.btn.cancel, kind: 'secondary', value: '' },
+      {
+        label: T.btn.save,
+        kind: 'primary',
+        value: 'ok',
+        onClick: () => {
+          const r = M.setWish(state, p.id, area.value);
+          if (!r.ok) {
+            err.hidden = false;
+            area.setAttribute('aria-invalid', 'true');
+            area.focus();
+            return false;
+          }
+          if (r.updatedPid) {
+            if (r.wasSent) {
+              ui.updatedLinks.add(r.updatedPid);
+              toast(T.links.wishUpdatedWasSent, 6000);
+            } else {
+              toast(T.links.wishUpdatedAfterDraw, 4500);
+            }
+          } else {
+            toast(T.people.wishSaved);
+          }
+          commit({ focus: state.draw ? null : `wish-${p.id}` });
+          if (onSaved) onSaved();
+        },
+      },
+    ],
+  });
+  setTimeout(() => area.focus(), 0);
 }
 
 function openBulk() {
@@ -780,6 +855,7 @@ function doDraw() {
   ui.showResult = false;
   ui.shareOpen = null;
   ui.copied = null;
+  ui.updatedLinks.clear();
   ui.focusHeading = true;
   ui.storageOk = S.saveStored(M.toStored(state));
   if (reducedMotion()) {
@@ -844,9 +920,16 @@ function viewLinks() {
     const url = L.buildUrl(pageBase(), link.token);
     const sent = !!state.sent[p.id];
     const copied = ui.copied === p.id;
+    const updated = ui.updatedLinks.has(p.id) && !sent;
     const li = h('li', { class: `link-row${sent ? ' is-sent' : ''}` });
     li.append(
-      h('div', { class: 'link-top' }, h('span', { class: `avatar c${state.people.indexOf(p) % 3}`, 'aria-hidden': 'true' }, [...p.name][0] || '?'), h('span', { class: 'person-name' }, p.name)),
+      h(
+        'div',
+        { class: 'link-top' },
+        h('span', { class: `avatar c${state.people.indexOf(p) % 3}`, 'aria-hidden': 'true' }, [...p.name][0] || '?'),
+        h('span', { class: 'person-name' }, p.name),
+        updated ? h('span', { class: 'updated-badge' }, T.links.linkUpdated) : null
+      ),
       h(
         'div',
         { class: 'link-actions' },
@@ -866,8 +949,12 @@ function viewLinks() {
           h('input', {
             type: 'checkbox', checked: sent, fk: `sent-${p.id}`, 'aria-label': T.links.sentFor(p.name),
             onchange: (ev) => {
-              if (ev.target.checked) state.sent[p.id] = true;
-              else delete state.sent[p.id];
+              if (ev.target.checked) {
+                state.sent[p.id] = true;
+                ui.updatedLinks.delete(p.id);
+              } else {
+                delete state.sent[p.id];
+              }
               commit({ focus: `sent-${p.id}` });
             },
           }),
@@ -889,6 +976,8 @@ function viewLinks() {
     rows.append(li);
   }
 
+  const wishCount = state.people.filter((p) => p.wish).length;
+
   return h(
     'div',
     null,
@@ -898,7 +987,17 @@ function viewLinks() {
       h('h2', { class: 'view-title', id: 'view-title' }, T.links.title(d.id)),
       h('p', { class: 'lead' }, T.links.intro),
       h('p', { class: 'small' }, T.links.drawIdNote(d.id)),
-      h('p', { class: 'small muted' }, icon('lock'), ' ', T.links.lockedNote)
+      h('p', { class: 'small muted' }, icon('lock'), ' ', T.links.lockedNote),
+      h(
+        'div',
+        { class: 'btn-row' },
+        h(
+          'button',
+          { type: 'button', class: 'btn btn-secondary btn-small', fk: 'wishlists', onclick: openWishlistsDialog },
+          icon('wish'),
+          T.links.wishlistsBtn(wishCount, state.people.length)
+        )
+      )
     ),
     resultCard(),
     h(
@@ -940,7 +1039,14 @@ function resultCard() {
       { class: 'result-open-wrap', style: 'padding:14px' },
       h('h3', null, `${T.links.resultGives} · #${state.draw.id}`),
       h('ul', { class: 'result-table' }, rows.map((r) =>
-        h('li', null, h('span', { class: 'from' }, r.ad), h('span', { class: 'arrow', 'aria-label': T.links.resultDraws }, '→'), h('span', { class: 'to' }, r.kap)))),
+        h(
+          'li',
+          null,
+          h('span', { class: 'from' }, r.ad),
+          h('span', { class: 'arrow', 'aria-label': T.links.resultDraws }, '→'),
+          h('span', { class: 'to' }, r.kap),
+          r.wish ? h('div', { class: 'result-wish' }, icon('wish'), h('span', null, r.wish)) : null
+        ))),
       h('button', { type: 'button', class: 'btn btn-secondary btn-small', fk: 'hide-result', onclick: () => { ui.showResult = false; commit({ focus: 'show-result' }); } }, icon('eyeoff'), T.btn.hideResult)
     )
   );
@@ -1027,6 +1133,47 @@ function shareLink(p) {
   commit({ focus: `share-${p.id}` });
 }
 
+function openWishlistsDialog() {
+  const list = h('ul', { class: 'wishlist-list' });
+  const fill = () => {
+    list.replaceChildren(
+      ...state.people.map((p, i) =>
+        h(
+          'li',
+          { class: 'wishlist-item' },
+          h(
+            'div',
+            { class: 'wishlist-head' },
+            h('span', { class: `avatar c${i % 3}`, 'aria-hidden': 'true' }, [...p.name][0] || '?'),
+            h('span', { class: 'person-name' }, p.name),
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'btn btn-secondary btn-small',
+                onclick: () => openWishDialog(p, { onSaved: fill }),
+              },
+              icon('edit'),
+              p.wish ? T.people.wishEditBtn : T.people.wishAdd
+            )
+          ),
+          p.wish
+            ? h('p', { class: 'wishlist-text' }, p.wish)
+            : h('p', { class: 'small muted wishlist-empty' }, T.people.wishEmpty)
+        )
+      )
+    );
+  };
+  fill();
+  const content = h('div', null, h('p', { class: 'small' }, T.links.wishlistsIntro), list);
+  openDialog({
+    title: T.links.wishlistsTitle,
+    content,
+    actions: [{ label: T.btn.close, kind: 'primary', value: 'ok' }],
+    wide: true,
+  });
+}
+
 async function askNewDraw() {
   const ok = await confirmDialog({
     title: T.links.newDrawTitle,
@@ -1039,6 +1186,7 @@ async function askNewDraw() {
   ui.showResult = false;
   ui.shareOpen = null;
   ui.copied = null;
+  ui.updatedLinks.clear();
   state.step = 4;
   ui.focusHeading = true;
   ui.animate = true;
@@ -1108,6 +1256,7 @@ function openData() {
       ui.tried = false;
       ui.openCards.clear();
       ui.showResult = false;
+      ui.updatedLinks.clear();
       document.querySelector('dialog[open]')?.close('');
       render();
       toast(T.data.deleteDone);
@@ -1145,6 +1294,7 @@ function openData() {
           ui.showResult = false;
           ui.shareOpen = null;
           ui.openCards.clear();
+          ui.updatedLinks.clear();
           document.querySelector('dialog[open]')?.close('');
           state.step = 1;
           ui.animate = true;
@@ -1186,6 +1336,7 @@ async function importFile(file) {
   ui.showResult = false;
   ui.shareOpen = null;
   ui.openCards.clear();
+  ui.updatedLinks.clear();
   ui.editing = null;
   ui.animate = true;
   if (isReveal()) history.replaceState(null, '', pageBase());
@@ -1265,6 +1416,14 @@ function renderReveal() {
     card.replaceChildren(
       h('p', { class: 'you' }, T.reveal.youDrew),
       h('p', { class: `drawn-name ${nameClass}` }, data.kap),
+      data.w
+        ? h(
+            'div',
+            { class: 'wish-box' },
+            h('p', { class: 'wish-title' }, icon('wish'), T.reveal.wishLabel),
+            h('p', { class: 'wish-body' }, data.w)
+          )
+        : '',
       facts.length ? h('ul', { class: 'facts' }, facts.map(([k, v]) => h('li', null, h('span', { class: 'k' }, k), h('span', { class: 'v' }, v)))) : '',
       h('p', { class: 'card-id' }, h('span', { class: 'id-badge' }, T.reveal.drawId(data.id)), ' ', data.e)
     );

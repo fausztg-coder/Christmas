@@ -116,3 +116,13 @@ test('hash helpers', () => {
   assert.equal(buildUrl('https://u.github.io/ajandekhuzo/index.html?x=1#old', t), `https://u.github.io/ajandekhuzo/#h=${t}`);
   assert.equal(baseUrl('https://u.github.io/ajandekhuzo/'), 'https://u.github.io/ajandekhuzo/');
 });
+
+test('wishlist field supports multi-line text, accents, and optional omission', () => {
+  const withWish = { ...sample, w: 'Társasjáték\nMeleg sál (kék)\nŐszi könyv' };
+  assert.deepEqual(decodeToken(encodeToken(withWish)), withWish);
+  const minimalWithWish = { v: 1, id: 'AB23', ad: 'A', kap: 'B', e: 'X', w: 'Csoki\nTea' };
+  assert.deepEqual(decodeToken(encodeToken(minimalWithWish)), minimalWithWish);
+  for (const bad of ['a\u001fb', 'a\u0000b', 'a\rb', 'x'.repeat(241)]) {
+    assert.throws(() => encodeToken({ ...sample, w: bad }), LinkError);
+  }
+});

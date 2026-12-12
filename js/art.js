@@ -36,6 +36,7 @@ const ICONS = {
   help: `<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.9M12 16.8v.2"/>`,
   grid: `<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/>`,
   list: `<path d="M8 6.5h12M8 12h12M8 17.5h12M4.2 6.5h.2M4.2 12h.2M4.2 17.5h.2"/>`,
+  wish: `<path d="M12 20.5S4.5 15.6 4.5 9.8A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8c0 5.8-7.5 10.7-7.5 10.7z"/>`,
 };
 
 /** Inline SVG markup for a named icon (24x24, stroke = currentColor). */

@@ -1,5 +1,5 @@
 // Offline support: network first, cache as a fallback. Nothing is ever sent anywhere.
-const CACHE = 'ajandekhuzo-v1';
+const CACHE = 'ajandekhuzo-v2';
 const FILES = [
   './', 'index.html', 'css/style.css',
   'js/app.js', 'js/draw.js', 'js/link.js', 'js/model.js', 'js/storage.js', 'js/share.js', 'js/texts.js', 'js/ui.js', 'js/art.js',

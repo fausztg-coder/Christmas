@@ -2,7 +2,7 @@
 // Validation is strict: an import either yields a fully valid state or fails
 // and leaves the caller's current state untouched.
 
-import { SCHEMA, LIMITS, CURRENCIES, createState, normName, nameKey, byId } from './model.js';
+import { SCHEMA, LIMITS, CURRENCIES, createState, normName, normWish, nameKey, byId } from './model.js';
 import { isIsoDate, isDrawId, decodeToken } from './link.js';
 import { buildAllowed, isValidAssignment } from './draw.js';
 
@@ -169,9 +169,15 @@ export function validateState(input, { keepStep = false } = {}) {
     if (!p || typeof p.id !== 'string' || !p.id || p.id.length > 40 || ids.has(p.id)) fail('people.id');
     const nm = normName(p.name);
     if (!nm || nm.length > LIMITS.nameMax || keys.has(nameKey(nm))) fail('people.name');
+    let wish = '';
+    if (p.wish != null) {
+      if (typeof p.wish !== 'string') fail('people.wish');
+      wish = normWish(p.wish);
+      if (wish.length > LIMITS.wishMax) fail('people.wish');
+    }
     ids.add(p.id);
     keys.add(nameKey(nm));
-    state.people.push({ id: p.id, name: nm, partner: p.partner || null, mutual: p.mutual !== false });
+    state.people.push({ id: p.id, name: nm, partner: p.partner || null, mutual: p.mutual !== false, wish });
   }
   for (const p of state.people) {
     if (p.partner) {

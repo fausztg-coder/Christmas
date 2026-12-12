@@ -158,9 +158,10 @@ export function secureBytes(n) {
 
 // ---------- payload validation ----------
 
-const MAX = { ad: 60, kap: 60, e: 120, m: 160, a: 60 };
+const MAX = { ad: 60, kap: 60, e: 120, m: 160, a: 60, w: 240 };
 const CURRENCIES = ['Ft', 'EUR'];
 const CONTROL = /[\u0000-\u001f\u007f]/; // also keeps the field separator out of the text
+const CONTROL_MULTI = /[\u0000-\u0009\u000b-\u001f\u007f]/; // allows \n for multi-line wishlists
 const SEP = '\u001f';
 
 export function isIsoDate(s) {
@@ -177,7 +178,7 @@ export function isDrawId(s) {
 /**
  * Validate and normalise a link payload.
  * Fields: v version, id draw id, ad giver, kap receiver, e event name,
- *         k limit, p currency, d date, m note, a super-admin name.
+ *         k limit, p currency, d date, m note, a super-admin name, w receiver's wishlist.
  */
 export function normalizePayload(o) {
   if (!o || typeof o !== 'object' || Array.isArray(o)) throw new LinkError('shape');
@@ -208,6 +209,10 @@ export function normalizePayload(o) {
       if (o[key]) out[key] = o[key];
     }
   }
+  if (o.w !== undefined) {
+    if (typeof o.w !== 'string' || o.w.length > MAX.w || CONTROL_MULTI.test(o.w)) throw new LinkError('field', 'w');
+    if (o.w) out.w = o.w;
+  }
   return out;
 }
 
@@ -215,9 +220,9 @@ export function normalizePayload(o) {
 
 // Plaintext formats:
 //   v2 (current, short): fields joined by U+001F, in this order, trailing empty ones dropped:
-//        id, ad, kap, e, k, p, d, m, a
+//        id, ad, kap, e, k, p, d, m, a, w
 //   json (older links):  {"v":1,"id":...}; recognised by the leading "{" (a draw id never starts with it)
-const ORDER = ['id', 'ad', 'kap', 'e', 'k', 'p', 'd', 'm', 'a'];
+const ORDER = ['id', 'ad', 'kap', 'e', 'k', 'p', 'd', 'm', 'a', 'w'];
 
 function packV2(clean) {
   const f = ORDER.map((k) => (clean[k] === undefined ? '' : String(clean[k])));
@@ -237,6 +242,7 @@ function unpackV2(text) {
   if (f[6]) o.d = f[6];
   if (f[7]) o.m = f[7];
   if (f[8]) o.a = f[8];
+  if (f[9]) o.w = f[9];
   return o;
 }
 

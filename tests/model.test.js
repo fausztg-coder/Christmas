@@ -215,3 +215,52 @@ test('F-34: new event keeps or drops the participants', () => {
   assert.equal(kept.people.length, 5);
   assert.equal(M.startNewEvent(st, false).people.length, 0);
 });
+
+test('wishlists are encoded into the giver link, shown in resultTable, and editable after draw', () => {
+  const st = sample(5);
+  const bogiId = id(st, 'Bogi');
+  assert.equal(M.setWish(st, bogiId, 'x'.repeat(201)).error, 'wishLong');
+  assert.equal(M.setWish(st, bogiId, 'Könyv\r\nMeleg sál  \n\n\nTea').ok, true);
+  assert.equal(M.byId(st, bogiId).wish, 'Könyv\nMeleg sál\n\nTea');
+
+  st.draw = M.makeDraw(st);
+  const before = M.resultTable(st);
+  const bogiRow = before.find((r) => r.kap === 'Bogi');
+  assert.equal(bogiRow.wish, 'Könyv\nMeleg sál\n\nTea');
+  assert.equal(before.find((r) => r.kap !== 'Bogi').wish, '');
+
+  const giverId = id(st, bogiRow.ad);
+  const oldToken = st.draw.links.find((l) => l.pid === giverId).token;
+  st.sent[giverId] = true;
+
+  // Edit wishlist after draw: pairing stays identical, giver's link refreshes and sent is cleared
+  const upd = M.setWish(st, bogiId, 'Társasjáték');
+  assert.equal(upd.ok, true);
+  assert.equal(upd.updatedPid, giverId);
+  assert.equal(upd.wasSent, true);
+  assert.equal(st.sent[giverId], undefined);
+  const newToken = st.draw.links.find((l) => l.pid === giverId).token;
+  assert.notEqual(newToken, oldToken);
+  const decoded = decodeToken(newToken);
+  assert.equal(decoded.id, st.draw.id);
+  assert.equal(decoded.ad, bogiRow.ad);
+  assert.equal(decoded.kap, 'Bogi');
+  assert.equal(decoded.w, 'Társasjáték');
+
+  // Clearing wishlist removes `w` from the token
+  const cleared = M.setWish(st, bogiId, '   ');
+  assert.equal(cleared.ok, true);
+  assert.equal(cleared.wasSent, false);
+  assert.equal(decodeToken(st.draw.links.find((l) => l.pid === giverId).token).w, undefined);
+
+  // Export & import preserve wishlists, and legacy exports without `wish` still import
+  M.setWish(st, bogiId, 'Kávé\nCsoki');
+  const imported = S.importJson(S.exportJson(st, true));
+  assert.equal(M.byId(imported, bogiId).wish, 'Kávé\nCsoki');
+  assert.equal(M.resultTable(imported).find((r) => r.kap === 'Bogi').wish, 'Kávé\nCsoki');
+
+  const legacyObj = JSON.parse(S.exportJson(st, false));
+  for (const p of legacyObj.people) delete p.wish;
+  const legacyImported = S.importJson(JSON.stringify(legacyObj));
+  assert.equal(legacyImported.people[0].wish, '');
+});

@@ -12,6 +12,7 @@ export const LIMITS = {
   nameMax: 30,
   eventMax: 60,
   noteMax: 80,
+  wishMax: 200,
   limitMax: 999999999,
 };
 export const CURRENCIES = ['Ft', 'EUR'];
@@ -32,13 +33,24 @@ export function nameKey(raw) {
   return normName(raw).replace(/\s+/g, '').toLowerCase();
 }
 
+/** Normalise a multi-line wishlist: NFC, LF line endings, trimmed, max 2 consecutive newlines. */
+export function normWish(raw) {
+  return String(raw ?? '')
+    .normalize('NFC')
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 // ---------- state ----------
 
 export function createState() {
   return {
     schema: SCHEMA,
     event: { name: DEFAULT_EVENT_NAME, limit: null, currency: 'Ft', date: '', note: '', admin: '' },
-    people: [], // { id, name, partner: id|null, mutual: boolean }
+    people: [], // { id, name, partner: id|null, mutual: boolean, wish: string }
     exclusions: [], // { from, to } directed
     draw: null, // { id, links: [{ pid, token }] }
     sent: {}, // { [pid]: true }
@@ -131,7 +143,7 @@ export function addPerson(state, raw) {
   if (isLocked(state)) return { ok: false, error: 'locked' };
   const res = checkName(state, raw, { forAdd: true });
   if (!res.ok) return res;
-  const person = { id: newId(), name: res.name, partner: null, mutual: true };
+  const person = { id: newId(), name: res.name, partner: null, mutual: true, wish: '' };
   state.people.push(person);
   return { ok: true, person };
 }
@@ -159,6 +171,45 @@ export function renamePerson(state, id, raw) {
   if (!p) return { ok: false, error: 'missing' };
   p.name = res.name;
   return { ok: true };
+}
+
+/**
+ * Set a participant's wishlist. Allowed both before and after the draw.
+ * After a draw, the pairing stays unchanged; the token of the giver who drew
+ * this person is regenerated and marked unsent so the admin knows to re-send it.
+ */
+export function setWish(state, id, raw, { randomBytes } = {}) {
+  const p = byId(state, id);
+  if (!p) return { ok: false, error: 'missing' };
+  const wish = normWish(raw);
+  if (wish.length > LIMITS.wishMax) return { ok: false, error: 'wishLong' };
+  const changed = (p.wish || '') !== wish;
+  p.wish = wish;
+  if (!state.draw || !changed) return { ok: true, wish, updatedPid: null, wasSent: false };
+
+  for (const link of state.draw.links) {
+    let d;
+    try {
+      d = decodeToken(link.token);
+    } catch {
+      continue;
+    }
+    if (d.kap !== p.name) continue;
+    const payload = { v: d.v, id: d.id, ad: d.ad, kap: d.kap, e: d.e };
+    if (d.k !== undefined) {
+      payload.k = d.k;
+      if (d.p !== undefined) payload.p = d.p;
+    }
+    if (d.d !== undefined) payload.d = d.d;
+    if (d.m !== undefined) payload.m = d.m;
+    if (d.a !== undefined) payload.a = d.a;
+    if (wish) payload.w = wish;
+    link.token = encodeToken(payload, randomBytes);
+    const wasSent = !!state.sent[link.pid];
+    delete state.sent[link.pid];
+    return { ok: true, wish, updatedPid: link.pid, wasSent };
+  }
+  return { ok: true, wish, updatedPid: null, wasSent: false };
 }
 
 export function removePerson(state, id) {
@@ -293,6 +344,7 @@ export function makeDraw(state, { rng, randomBytes } = {}) {
   const result = runDraw(names, allowed, rng ? { rng } : {});
   const e = state.event;
   const byName = new Map(state.people.map((p) => [p.name, p.id]));
+  const wishByName = new Map(state.people.map((p) => [p.name, normWish(p.wish)]));
   const links = result.pairs.map(({ ad, kap }) => {
     const payload = { v: 1, id: result.id, ad, kap, e: normName(e.name) };
     if (e.limit) {
@@ -302,6 +354,8 @@ export function makeDraw(state, { rng, randomBytes } = {}) {
     if (e.date) payload.d = e.date;
     if (normName(e.note)) payload.m = normName(e.note);
     if (normName(e.admin)) payload.a = normName(e.admin);
+    const w = wishByName.get(kap);
+    if (w) payload.w = w;
     return { pid: byName.get(ad), token: encodeToken(payload, randomBytes) };
   });
   // Final self-check on what the links actually say (never hand out a broken draw).
@@ -320,9 +374,9 @@ export function resultTable(state) {
     if (!link) continue;
     try {
       const d = decodeToken(link.token);
-      rows.push({ ad: p.name, kap: d.kap });
+      rows.push({ ad: p.name, kap: d.kap, wish: d.w || '' });
     } catch {
-      rows.push({ ad: p.name, kap: '?' });
+      rows.push({ ad: p.name, kap: '?', wish: '' });
     }
   }
   return rows;

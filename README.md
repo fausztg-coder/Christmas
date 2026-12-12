@@ -51,4 +51,4 @@ Lefedett esetek: T-01–T-08, T-10–T-12, T-16, T-19 (húzó algoritmus, linkek
 
 `https://…/ajandekhuzo/#h=<token>`; a token: `só(8 bájt) + XOR-ral elrejtett UTF-8 JSON + CRC32`, base64url kódolva. Ez védelem a véletlen belátás ellen, **nem titkosítás**. A `#` utáni rész nem jut el a szerverre.
 
-A JSON mezői a specifikációban szereplők (`v, id, ad, kap, e, k, p, d, m`) kiegészítve az `a` mezővel (szuperadmin neve), mert a Felfedés oldal alján a kapcsolattartó nevének (F-27, F-37) a linkből kell származnia.
+A link mezői a specifikációban szereplők (`v, id, ad, kap, e, k, p, d, m`) kiegészítve az `a` (szuperadmin neve) és az opcionális `w` (a húzott személy kívánságlistája) mezővel.
